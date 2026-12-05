@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from modbus_connection import (
     IllegalDataAddressError,
@@ -17,7 +17,7 @@ from modbus_connection import (
 from .configurations.models import DEFAULT_MODEL, ModelDefinition, get_model
 from .data_model import LgComponent
 from .logic import gate_flow_rate
-from .subsystems import Controls, DeviceInformation, Limits, Sensors, States, Switches
+from .subsystems import Controls, DeviceInformation, Energy, Limits, Sensors, States, Switches
 from .subsystems.limits import LIMIT_DATAPOINTS
 
 if TYPE_CHECKING:
@@ -64,6 +64,7 @@ class LgHeatPump:
         model: ModelDefinition | str = DEFAULT_MODEL,
         excluded_datapoints: Iterable[str] = (),
         debug: bool = False,
+        energy_layout: Literal["hm091mr", "shifted"] = "hm091mr",
     ) -> None:
         """Build a heat pump on ``unit``, serving what ``model`` describes.
 
@@ -72,14 +73,23 @@ class LgHeatPump:
         sub-system, so a datapoint that normally reads as ``None`` instead
         returns the raw value the heat pump reported. Toggle it later through
         the :attr:`debug` property.
+
+        ``energy_layout`` selects the register layout for an energy-enabled
+        model. ``shifted`` starts each counter one register later than the
+        default HM091MR layout.
         """
         self._unit = unit
         self.model = get_model(model) if isinstance(model, str) else model
         self.excluded_datapoints = frozenset(excluded_datapoints)
+        if energy_layout not in ("hm091mr", "shifted"):
+            raise ValueError(f"Unknown energy layout: {energy_layout!r}")
+        if energy_layout == "shifted" and not self.model.has_energy_counters:
+            raise ValueError("The shifted energy layout requires an energy-enabled model")
 
         self.info = DeviceInformation(unit)
         self.sensors = Sensors(unit)
         self.states = States(unit)
+        self.energy = Energy(unit, base_offset=1 if energy_layout == "shifted" else 0)
         self.controls = Controls(unit)
         self.switches = Switches(unit)
         self._served_limits: tuple[str, ...] = ()
@@ -88,6 +98,8 @@ class LgHeatPump:
         self._is_set_up = False
         for component in self.components:
             self._restrict(component)
+        if not self.model.has_energy_counters:
+            self._restrict(self.energy)
         self.debug = debug
 
     @property
@@ -101,9 +113,17 @@ class LgHeatPump:
             component.debug = value
 
     @property
+    def reading_components(self) -> tuple[str, ...]:
+        """Return the reading sub-systems in poll order."""
+        if self.model.has_energy_counters:
+            return (*READING_COMPONENTS, "energy")
+        return READING_COMPONENTS
+
+    @property
     def components(self) -> tuple[LgComponent, ...]:
         """Return every sub-system, identity first."""
-        return (self.info, self.sensors, self.states, self.controls, self.switches)
+        readings = tuple(getattr(self, name) for name in self.reading_components)
+        return (self.info, *readings, self.controls, self.switches)
 
     @property
     def component_names(self) -> tuple[str, ...]:
@@ -112,7 +132,7 @@ class LgHeatPump:
         ``limits`` is included only once a consumer has declared one of its
         datapoints served; an unserved limit would cost a timeout on every read.
         """
-        return ("info", *READING_COMPONENTS, *self._setting_components)
+        return ("info", *self.reading_components, *self._setting_components)
 
     @property
     def served_limits(self) -> tuple[str, ...]:
@@ -268,7 +288,7 @@ class LgHeatPump:
         """Refresh what the heat pump measures and reports."""
         if not self._is_set_up:
             await self._async_setup()
-        report = await self._async_poll(READING_COMPONENTS, UpdateReport())
+        report = await self._async_poll(self.reading_components, UpdateReport())
         self._notify(report)
         return report
 
@@ -284,7 +304,7 @@ class LgHeatPump:
         """Refresh every polled sub-system."""
         if not self._is_set_up:
             await self._async_setup()
-        report = await self._async_poll(READING_COMPONENTS, UpdateReport())
+        report = await self._async_poll(self.reading_components, UpdateReport())
         await self._async_poll(self._setting_components, report)
         self._notify(report)
         return report
