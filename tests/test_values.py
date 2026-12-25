@@ -129,6 +129,16 @@ async def test_control_enums(pump: LgHeatPump) -> None:
     assert pump.controls.energy_state is EnergyState.NORMAL
 
 
+async def test_room_air_control_on_both_circuits(pump: LgHeatPump, unit: MockModbusUnit) -> None:
+    unit.holding[1] = 0x0202
+    unit.holding[2] = 240
+
+    await pump.controls.async_update()
+
+    assert pump.controls.control_method is ControlMethod.ROOM_AIR_BOTH_CIRCUITS
+    assert pump.controls.target_temperature(1) == 24.0
+
+
 async def test_switch_values(pump: LgHeatPump) -> None:
     await pump.switches.async_update()
 

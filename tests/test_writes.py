@@ -54,6 +54,14 @@ async def test_write_control_method(pump: LgHeatPump, unit: MockModbusUnit) -> N
     assert unit.holding[1] == 2
 
 
+async def test_write_room_air_on_both_circuits(
+    pump: LgHeatPump, unit: MockModbusUnit
+) -> None:
+    await pump.controls.set_control_method(ControlMethod.ROOM_AIR_BOTH_CIRCUITS)
+
+    assert unit.holding[1] == 0x0202
+
+
 @pytest.mark.parametrize(
     ("method", "address"),
     [
