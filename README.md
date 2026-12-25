@@ -208,7 +208,7 @@ see the raw 300.0 °C reading instead, e.g. while diagnosing a device.
 | ---: | :--- | ---: | :--- | :--- |
 | 0 | `operation_mode` | enum | | ✔ |
 | 1 | `control_method` | enum | | ✔ |
-| 2 | `target_temperature_circuit_1` | 0.1 | °C | ✔ |
+| 2 | `target_temperature_circuit_1` (room air target when `control_method` is 514) | 0.1 | °C | ✔ |
 | 3 | `room_air_setpoint_circuit_1` | 0.1 | °C | ✔ |
 | 4 | `shift_in_auto_mode_circuit_1` | 1 | K | ✔ |
 | 5 | `target_temperature_circuit_2` | 0.1 | °C | ✔ |
