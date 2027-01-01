@@ -46,6 +46,7 @@ BAR = "bar"
 LITRES_PER_MINUTE = "L/min"
 HERTZ = "Hz"
 KILOWATT_HOURS = "kWh"
+WATT = "W"
 
 #: Watt-hours to kilowatt-hours, for counters the heat pump reports in Wh.
 WH_TO_KWH = 0.001
@@ -237,6 +238,27 @@ def energy_counter(
                 step=step_from_digits(3),
                 digits=3,
                 unit=KILOWATT_HOURS,
+            ),
+        ),
+    )
+
+
+def power(
+    address: int,
+    *,
+    description: str | None = None,
+) -> RegisterField[float]:
+    """Declare a read-only 32-bit power reading in W."""
+    field = _uint32(address, scale=1, unit=WATT)
+    return attach_metadata(
+        field,
+        DatapointMetadata(
+            value_kind="number",
+            description=description,
+            number=NumberMetadata(
+                step=step_from_digits(0),
+                digits=0,
+                unit=WATT,
             ),
         ),
     )

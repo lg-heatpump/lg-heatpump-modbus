@@ -78,6 +78,7 @@ ENERGY_DATAPOINTS: frozenset[str] = frozenset(
         "heating_energy_usage",
         "cooling_energy_usage",
         "dhw_energy_usage",
+        "thermal_power",
         "total_heat_production",
     }
 )

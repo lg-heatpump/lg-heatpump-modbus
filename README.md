@@ -115,7 +115,7 @@ those that failed, so one unanswered block does not take the rest with it.
 | :-------- | :----------- | :------- |
 | `pump.info` | input register | Product information word |
 | `pump.sensors` | input registers | Temperatures, pressures, flow rate, compressor frequency, error code, energy state |
-| `pump.energy` | input registers | Optional lifetime energy counters (model-dependent) |
+| `pump.energy` | input registers | Optional lifetime energy counters and thermal power (model-dependent) |
 | `pump.states` | discrete inputs | Pump, compressor, heater, defrost and fault flags |
 | `pump.controls` | holding registers | Operation mode, control method, water/room/hot-water setpoints, auto-mode shift |
 | `pump.switches` | coils | Power, hot water, silent mode, disinfection, emergency stop |
@@ -132,6 +132,9 @@ energy-component failure without stopping the other readings. On a unit that
 silently ignores the block, every poll using this model waits for a request
 timeout. Only enable an energy model after verifying the counters on that unit.
 The default `THERMA_V` model does not read these counters.
+
+The same block also carries `pump.energy.thermal_power`, the heat currently produced
+in W (protocol input registers 48/49). It is checked on an HM123HF (R290, 12 kW) only.
 
 ## Register map
 
