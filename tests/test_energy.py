@@ -67,6 +67,19 @@ async def test_the_block_is_read_in_one_request_from_input_38(
     assert (unit.read_events[-1].address, unit.read_events[-1].count) == (38, 14)
 
 
+async def test_thermal_power_decodes_as_watts(unit: MockModbusUnit) -> None:
+    """Above 65535 W to show that both registers count, high word first."""
+    unit.input.update({48: 0x0001, 49: 0x0FA0})
+    pump = LgHeatPump(unit, model=THERMA_V_ENERGY)
+
+    await pump.async_update_readings()
+
+    metadata = pump.energy.require_metadata_for("thermal_power")
+    assert pump.energy.thermal_power == 69_536
+    assert (metadata.address, metadata.number.unit) == (48, "W")
+    assert (unit.read_events[-1].address, unit.read_events[-1].count) == (38, 14)
+
+
 async def test_energy_respects_excluded_counters(unit: MockModbusUnit) -> None:
     unit.input.update({50: 0x0030, 51: 0x003D})
     pump = LgHeatPump(
@@ -77,6 +90,7 @@ async def test_energy_respects_excluded_counters(unit: MockModbusUnit) -> None:
             "heating_energy_usage",
             "cooling_energy_usage",
             "dhw_energy_usage",
+            "thermal_power",
         ],
     )
 
